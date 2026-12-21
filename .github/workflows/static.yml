@@ -32,6 +32,22 @@ jobs:
           test -s site/index.html
           test -s site/sitemap.xml
           test -s site/robots.txt
+      - name: Keep links working on both site addresses
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          site = Path('site')
+          root_link = re.compile(r'''((?<![\w-])(?:href|src|data-src|poster|action)\s*=\s*["'])/(?!/)''', re.I)
+          for page in site.rglob('*.html'):
+              depth = len(page.relative_to(site).parts) - 1
+              prefix = '../' * depth or './'
+              original = page.read_text(encoding='utf-8')
+              updated = root_link.sub(lambda match: match[1] + prefix, original)
+              if original != updated:
+                  page.write_text(updated, encoding='utf-8')
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
