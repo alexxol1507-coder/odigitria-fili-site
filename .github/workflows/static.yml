@@ -1,0 +1,40 @@
+name: Publish parish website
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/static.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: parish-pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+      - name: Verify the archived public website
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output site.tar.gz https://github.com/alexxol1507-coder/odigitria-fili-site/releases/download/v2026.12.21/odigitria-fili-site.tar.gz
+          printf '%s  site.tar.gz\n' ad8070cea052d641e0568f4a95b6bb6f87c74993689e4c77536d919640a1b79e | sha256sum --check
+          mkdir site
+          tar --extract --gzip --file site.tar.gz --directory site --no-same-owner --no-same-permissions
+          test -s site/index.html
+          test -s site/sitemap.xml
+          test -s site/robots.txt
+      - name: Upload website files
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: Publish to GitHub Pages
+        uses: actions/deploy-pages@v4
