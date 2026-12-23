@@ -48,6 +48,9 @@ jobs:
               if original != updated:
                   page.write_text(updated, encoding='utf-8')
           PY
+      - name: Add Yandex Webmaster verification
+        run: |
+          printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
