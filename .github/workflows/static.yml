@@ -82,6 +82,47 @@ jobs:
               if original != updated:
                   page.write_text(updated, encoding='utf-8')
           PY
+      - name: Declare the parish website
+        run: |
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          import re
+
+          homepage = Path('site/index.html')
+          html = homepage.read_text(encoding='utf-8')
+          structured_data = re.compile(r'(<script\s+type="application/ld\+json"\s*>)(.*?)(</script>)', re.DOTALL)
+          matches = list(structured_data.finditer(html))
+          if len(matches) != 1:
+              raise SystemExit('Expected one structured data block on the parish homepage.')
+
+          block = matches[0]
+          metadata = json.loads(block.group(2))
+          context = metadata.pop('@context', None)
+          nodes = metadata.get('@graph', [metadata])
+          url = 'https://www.odigitria-fili.ru/'
+          church = next((node for node in nodes if node.get('@type') == 'Church' and node.get('url') == url), None)
+          if context != 'https://schema.org' or church is None:
+              raise SystemExit('Unexpected identity in the parish homepage markup.')
+
+          map_url = 'https://yandex.com/maps/org/khram_smolenskoy_ikony_bozhyey_materi/1706761207/'
+          church_id = church.setdefault('@id', url + '#church')
+          church['hasMap'] = map_url
+          references = church.setdefault('sameAs', [])
+          if isinstance(references, str):
+              references = church['sameAs'] = [references]
+          if map_url not in references:
+              references.append(map_url)
+          site = next((node for node in nodes if node.get('@type') == 'WebSite' and node.get('url') == url), None)
+          if site is None:
+              site = {'@type': 'WebSite', '@id': url + '#website', 'url': url}
+              nodes.append(site)
+          site['name'] = church['name']
+          site['publisher'] = {'@id': church_id}
+          graph = {'@context': context, '@graph': nodes}
+          data = json.dumps(graph, ensure_ascii=False, indent=2).replace('</', '<\\/')
+          homepage.write_text(html[:block.start(2)] + '\n' + data + '\n' + html[block.end(2):], encoding='utf-8')
+          PY
       - name: Add Yandex Webmaster verification
         run: |
           printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
