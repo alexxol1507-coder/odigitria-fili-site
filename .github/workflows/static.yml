@@ -32,19 +32,53 @@ jobs:
           test -s site/index.html
           test -s site/sitemap.xml
           test -s site/robots.txt
-      - name: Keep links working on both site addresses
+      - name: Link directly to canonical pages
         run: |
           python3 - <<'PY'
           from pathlib import Path
+          from posixpath import basename, dirname, join, relpath
           import re
+          from urllib.parse import urljoin, urlsplit, urlunsplit
+          from xml.etree import ElementTree
 
           site = Path('site')
+          canonical_paths = {
+              address.path
+              for location in ElementTree.parse(site / 'sitemap.xml').findall('.//{*}loc')
+              if (address := urlsplit(location.text.strip())).netloc == 'www.odigitria-fili.ru'
+          }
+          if '/' not in canonical_paths:
+              raise SystemExit('The sitemap is missing the canonical homepage.')
+
           root_link = re.compile(r'''((?<![\w-])(?:href|src|data-src|poster|action)\s*=\s*["'])/(?!/)''', re.I)
+          anchor_link = re.compile(r'''(<a(?=\s)(?:[^'"<>]|"[^"]*"|'[^']*')*?\s+href\s*=\s*)(["'])(.*?)\2''', re.I)
+
+
+          def canonical_link(match, source):
+              prefix, quote, href = match.groups()
+              if not urlsplit(href).path:
+                  return match.group(0)
+              target = urlsplit(urljoin(source, href))
+              if target.scheme or target.netloc or not target.path.endswith('.html'):
+                  return match.group(0)
+              path = target.path.removesuffix('index.html') if target.path.endswith('/index.html') else target.path.removesuffix('.html')
+              if path not in canonical_paths:
+                  return match.group(0)
+              if path.endswith('/'):
+                  relative = relpath(path, dirname(source)) + '/'
+              else:
+                  relative = join(relpath(dirname(path), dirname(source)), basename(path))
+              href = urlunsplit(('', '', relative, target.query, target.fragment))
+              return f'{prefix}{quote}{href}{quote}'
+
+
           for page in site.rglob('*.html'):
-              depth = len(page.relative_to(site).parts) - 1
-              prefix = '../' * depth or './'
+              relative = page.relative_to(site)
+              prefix = '../' * (len(relative.parts) - 1) or './'
+              source = '/' + relative.as_posix()
               original = page.read_text(encoding='utf-8')
               updated = root_link.sub(lambda match: match[1] + prefix, original)
+              updated = anchor_link.sub(lambda match: canonical_link(match, source), updated)
               if original != updated:
                   page.write_text(updated, encoding='utf-8')
           PY
