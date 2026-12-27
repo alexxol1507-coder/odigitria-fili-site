@@ -123,6 +123,72 @@ jobs:
           data = json.dumps(graph, ensure_ascii=False, indent=2).replace('</', '<\\/')
           homepage.write_text(html[:block.start(2)] + '\n' + data + '\n' + html[block.end(2):], encoding='utf-8')
           PY
+      - name: Preserve video frames and add the parish icon background
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          site = Path('site')
+          card = re.compile(r'<a class="ncard"(?=\s)[^>]*>.*?</a>', re.S)
+          video_badge = re.compile(r'</svg>\s*видео\s*</span>', re.I)
+          stylesheet = re.compile(r'(assets/css/style\.css)(?:\?v=[^"\s]*)?(?=")')
+          hero_icon = re.search(
+              r'<img src="assets/img/(hero-icon\.jpg(?:\?[^"]*)?)"',
+              (site / 'index.html').read_text(encoding='utf-8'),
+          )
+          if hero_icon is None:
+              raise SystemExit('The homepage is missing its parish icon photograph.')
+
+          def mark_video_card(match):
+              html = match[0]
+              if not video_badge.search(html):
+                  return html
+              return html.replace('class="ncard__img"', 'class="ncard__img ncard__img--video"', 1)
+
+          for page in site.rglob('*.html'):
+              original = page.read_text(encoding='utf-8')
+              updated = card.sub(mark_video_card, original)
+              updated = stylesheet.sub(r'\1?v=parish-media-1', updated)
+              if original != updated:
+                  page.write_text(updated, encoding='utf-8')
+
+          css = site / 'assets/css/style.css'
+          style = """
+          /* A soft echo of the parish icon behind the homepage introduction. */
+          .hero { isolation: isolate; }
+          .hero .hero__title { color: var(--navy); }
+          .hero::before {
+            content: "";
+            position: absolute;
+            inset: 0;
+            z-index: -1;
+            pointer-events: none;
+            opacity: .29;
+            background: url("../img/__PARISH_HERO_ICON__") center 58% / cover no-repeat;
+            -webkit-mask-image: radial-gradient(ellipse 75% 65% at 60% 35%, #000 8%, rgba(0, 0, 0, .8) 44%, transparent 100%);
+            mask-image: radial-gradient(ellipse 75% 65% at 60% 35%, #000 8%, rgba(0, 0, 0, .8) 44%, transparent 100%);
+          }
+          .ncard__img--video {
+            aspect-ratio: 4 / 3;
+            background: radial-gradient(ellipse at 50% 40%, #eef6fd, #d6e8f7 65%, #c4dcf0);
+          }
+          .ncard__img--video img,
+          .vplay img { object-fit: contain; }
+          .ncard:hover .ncard__img--video img { transform: none; }
+          @media (max-width: 640px) {
+            .hero::before {
+              opacity: .24;
+              background-position: center 33%;
+              -webkit-mask-image: radial-gradient(ellipse 76% 59% at 50% 39%, #000 9%, rgba(0, 0, 0, .76) 46%, transparent 100%);
+              mask-image: radial-gradient(ellipse 76% 59% at 50% 39%, #000 9%, rgba(0, 0, 0, .76) 46%, transparent 100%);
+            }
+            .ncard__img--video { aspect-ratio: 5 / 4; }
+          }
+          """
+          with css.open('a', encoding='utf-8') as output:
+              output.write(style.replace('__PARISH_HERO_ICON__', hero_icon[1]))
+          PY
       - name: Add Yandex Webmaster verification
         run: |
           printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
