@@ -150,12 +150,28 @@ jobs:
           for page in site.rglob('*.html'):
               original = page.read_text(encoding='utf-8')
               updated = card.sub(mark_video_card, original)
-              updated = stylesheet.sub(r'\1?v=parish-media-2', updated)
+              updated = stylesheet.sub(r'\1?v=parish-media-3', updated)
               if original != updated:
                   page.write_text(updated, encoding='utf-8')
 
           css = site / 'assets/css/style.css'
           style = """
+          /* Legible page surfaces over the shared photographic backdrop. */
+          @media screen {
+            .sheet {
+              background: rgba(253, 254, 255, .94);
+              border-color: rgba(255, 255, 255, .95);
+              box-shadow: 0 14px 40px rgba(27, 62, 96, .12);
+            }
+            .sheet::before { border-color: rgba(166, 121, 49, .24); }
+            .ncard {
+              border-color: #d7e5f1;
+              box-shadow: 0 8px 24px rgba(27, 62, 96, .1);
+            }
+            .ncard:hover { border-color: #a7c7e2; }
+            .phero h1 { line-height: 1.1; color: var(--navy); }
+            .phero__lead { max-width: 62ch; }
+          }
           /* The Smolensk icon occupies its own area in the homepage background. */
           .hero--smolensk {
             isolation: isolate;
@@ -239,6 +255,21 @@ jobs:
           """
           with css.open('a', encoding='utf-8') as output:
               output.write(style)
+          PY
+      - name: Keep the dated service calendar
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          calendar = Path('site/raspisanie.html')
+          html = calendar.read_text(encoding='utf-8')
+          sections = re.finditer(r'<section(?=\s|>)[^>]*>(?:(?!<section\b).)*?</section>\n?', html, re.S)
+          extra = [section for section in sections if '<h2>Обычный распорядок</h2>' in section[0]]
+          if len(extra) != 1:
+              raise SystemExit('Expected one generic service timetable.')
+          section = extra[0]
+          calendar.write_text(html[:section.start()] + html[section.end():], encoding='utf-8')
           PY
       - name: Add Yandex Webmaster verification
         run: |
