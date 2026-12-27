@@ -40,6 +40,10 @@ jobs:
           test -s site/zhizn/5317.html
           test -s site/zhizn/5318.html
           test -s site/assets/img/smolensk-dionisy.webp
+      - name: Install the shared cloud background
+        run: |
+          curl --fail --silent --show-error --location --retry 3 --output site/assets/img/parish-clouds.webp https://raw.githubusercontent.com/alexxol1507-coder/odigitria-fili-site/c4efdb7d9173dade27570d4fe96dbc4edb30bbc5/parish-clouds.webp
+          printf '%s  site/assets/img/parish-clouds.webp\n' 1fe53dc57f01b6f80cba2f14480b0b24e30011dc5f926958c2569b7b9fd10408 | sha256sum --check
       - name: Link directly to canonical pages
         run: |
           python3 - <<'PY'
@@ -150,7 +154,7 @@ jobs:
           for page in site.rglob('*.html'):
               original = page.read_text(encoding='utf-8')
               updated = card.sub(mark_video_card, original)
-              updated = stylesheet.sub(r'\1?v=parish-media-3', updated)
+              updated = stylesheet.sub(r'\1?v=parish-media-4', updated)
               if original != updated:
                   page.write_text(updated, encoding='utf-8')
 
@@ -158,6 +162,13 @@ jobs:
           style = """
           /* Legible page surfaces over the shared photographic backdrop. */
           @media screen {
+            html { background-color: #d3e6f8; }
+            body::before {
+              background: #d3e6f8 url("../img/parish-clouds.webp") center 66% / cover no-repeat;
+            }
+            body::after {
+              background: linear-gradient(160deg, rgba(234, 246, 255, .6), rgba(233, 245, 255, .36) 48%, rgba(245, 250, 255, .65));
+            }
             .sheet {
               background: rgba(253, 254, 255, .94);
               border-color: rgba(255, 255, 255, .95);
@@ -172,13 +183,16 @@ jobs:
             .phero h1 { line-height: 1.1; color: var(--navy); }
             .phero__lead { max-width: 62ch; }
           }
+          @media screen and (max-width: 640px) {
+            body::before { background-position: center 52%; }
+          }
           /* The Smolensk icon occupies its own area in the homepage background. */
           .hero--smolensk {
             isolation: isolate;
             padding: clamp(30px, 4vw, 64px) 0 clamp(28px, 4vw, 58px);
             background:
-              radial-gradient(ellipse at 75% 42%, rgba(251, 238, 203, .67), transparent 49%),
-              linear-gradient(174deg, rgba(247, 251, 255, .72), rgba(232, 243, 253, .48) 66%, transparent);
+              radial-gradient(ellipse at 75% 42%, rgba(251, 238, 203, .48), transparent 49%),
+              linear-gradient(174deg, rgba(247, 251, 255, .46), rgba(232, 243, 253, .28) 66%, transparent);
           }
           .hero--smolensk .hero__grid {
             grid-template-columns: minmax(0, 1.08fr) minmax(0, .92fr);
