@@ -447,7 +447,6 @@ jobs:
       - name: Add Yandex Webmaster verification
         run: |
           printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
-          printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 1953c8beab98c34c</body></html>' > site/yandex_1953c8beab98c34c.html
       - name: Clarify the parish name and Moscow district on the homepage
         run: |
           python3 - <<'PY'
