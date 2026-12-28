@@ -447,6 +447,62 @@ jobs:
       - name: Add Yandex Webmaster verification
         run: |
           printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
+      - name: Clarify the parish name and Moscow district on the homepage
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          import re
+          from html import escape
+
+          page = Path('site/index.html')
+          original = page.read_text(encoding='utf-8')
+          markup = original
+
+          def replace_once(old, new):
+              global markup
+              if markup.count(old) != 1:
+                  raise SystemExit('Unexpected homepage text; review the local SEO change.')
+              markup = markup.replace(old, new, 1)
+
+          description = ('Храм Смоленской иконы Божией Матери («Одигитрия»), Москва, район Фили-Давыдково: '
+                         'расписание богослужений, подача записок, жизнь прихода и контакты.')
+
+          def update_meta(attribute, key, old):
+              global markup
+              tag_pattern = re.compile(r'<meta\b(?=[^>]*\b' + attribute + r'="' + re.escape(key) + r'")[^>]*>')
+              tags = list(tag_pattern.finditer(markup))
+              if len(tags) != 1 or tags[0][0].count(old) != 1:
+                  raise SystemExit(f'Unexpected homepage metadata: {key}')
+              tag = tags[0]
+              markup = markup[:tag.start()] + tag[0].replace(old, escape(description, quote=True), 1) + markup[tag.end():]
+
+          update_meta('name', 'description',
+                      'Храм Смоленской иконы Божией Матери в Фили-Давыдкове (г. Москва): расписание богослужений, подача записок, жизнь прихода, воскресная школа, паломничества.')
+          update_meta('property', 'og:description', 'Расписание богослужений, записки, жизнь прихода.')
+          replace_once('Храм построен по Программе строительства православных храмов в городе Москве.',
+                       'Храм построен в районе Фили-Давыдково, на Давыдковской улице, 19, по Программе строительства православных храмов в городе Москве.')
+
+          pattern = re.compile(r'(<script\s+type="application/ld\+json"\s*>)(.*?)(</script>)', re.DOTALL)
+          blocks = list(pattern.finditer(markup))
+          if len(blocks) != 1:
+              raise SystemExit('Expected one JSON-LD block on the canonical homepage.')
+          block = blocks[0]
+          data = json.loads(block.group(2))
+          nodes = data['@graph']
+          url = 'https://www.odigitria-fili.ru/'
+          church = [node for node in nodes if node.get('@type') == 'Church' and node.get('url') == url]
+          website = [node for node in nodes if node.get('@type') == 'WebSite' and node.get('url') == url]
+          if data.get('@context') != 'https://schema.org' or len(church) != 1 or len(website) != 1:
+              raise SystemExit('Unexpected parish identity in structured data.')
+          church[0]['alternateName'] = 'Храм Смоленской иконы Божией Матери в Фили-Давыдково'
+          church[0]['description'] = 'Православный храм в московском районе Фили-Давыдково по адресу: Давыдковская улица, 19.'
+          website[0]['description'] = description
+          encoded = json.dumps(data, ensure_ascii=False, indent=2).replace('</', '<\\/')
+          markup = markup[:block.start(2)] + '\n' + encoded + '\n' + markup[block.end(2):]
+          page.write_text(markup, encoding='utf-8')
+          print('Updated only the homepage description, location and structured aliases.')
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
