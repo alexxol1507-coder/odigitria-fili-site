@@ -189,3 +189,18 @@
     outline-offset: 5px;
   }
 }
+
+/* Mobile clergy captions are simple white lettering, without a dark panel or halo. */
+@media screen and (max-width: 860px),
+       screen and (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .clergy:not(.clergy--page) > a.priest::after {
+    content: none;
+    background: none;
+  }
+  .clergy:not(.clergy--page) > a.priest .priest__rank,
+  .clergy:not(.clergy--page) > a.priest .priest__name,
+  .clergy:not(.clergy--page) > a.priest .priest__role {
+    color: #fff;
+    text-shadow: 0 1px 1px rgba(8,28,52,.9), 0 0 1px rgba(8,28,52,.6);
+  }
+}
