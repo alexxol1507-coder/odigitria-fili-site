@@ -20,7 +20,7 @@ for page in site.rglob('*.html'):
     # Reuse the old sky preload's page-relative prefix, avoiding redundant image downloads.
     html = re.sub(r'<link\b(?=[^>]*\brel="preload")(?=[^>]*\bhref="[^"]*img/smolensk-dionisy\.webp(?:\?[^"]*)?")[^>]*>\s*', '', html)
     html = re.sub(r'(<link\b(?=[^>]*\brel="preload")[^>]*\bhref="[^"]*assets/img/)sky\.jpg(?:\?[^"]*)?(")', r'\1parish-sunlit-portrait.webp\2', html)
-    html, n = css_link.subn(r'\1?v=parish-portrait-2',html)
+    html, n = css_link.subn(r'\1?v=parish-portrait-3',html)
     if n != 1: raise RuntimeError(f'Unexpected stylesheet count: {page}')
     # If applying to an already built preview, the previous photograph is no longer displayed.
     html = re.sub(r'[ \t]*<a class="footer__photo-source"[^>]*>[^<]*</a>', '', html)

@@ -98,3 +98,84 @@
   .sched-church, .sched-panel > .hint { width: fit-content; }
   .sched-panel > .hint { font-size: .94rem; }
 }
+
+/* Refine the navigation and clergy captions without changing the layout. */
+@media screen {
+  .header .nav__link,
+  .header .header__cta {
+    color: #fff;
+    background: transparent;
+    border-color: transparent; /* keep existing dimensions, without visible borders */
+    box-shadow: none;
+    text-shadow: 0 1px 2px #142b49, 0 0 5px #142b49, 0 0 10px rgba(13, 30, 52, .9);
+    text-decoration: none;
+    transition: color .18s ease, text-decoration-color .18s ease;
+  }
+  .header .nav__link .nav__chev,
+  .header .header__cta .i {
+    color: currentColor;
+    opacity: 1;
+    filter: drop-shadow(0 1px 2px #142b49);
+  }
+  .header .nav__link:hover,
+  .header .nav__link[aria-expanded="true"],
+  .header .nav__link[aria-current="page"],
+  .header .nav__link.is-active,
+  .header .header__cta:hover {
+    color: #fff;
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+    text-decoration: underline;
+    text-decoration-color: #ffe3a7;
+    text-underline-offset: .35em;
+    text-decoration-thickness: 2px;
+    transform: none;
+  }
+  .header .nav__link:focus-visible,
+  .header .header__cta:focus-visible {
+    outline: 2px solid #ffe3a7;
+    outline-offset: 3px;
+  }
+
+  /* Only homepage portrait links, not biographies on the clergy page. */
+  .clergy:not(.clergy--page) > a.priest {
+    position: relative;
+    isolation: isolate;
+    align-self: start;
+  }
+  .clergy:not(.clergy--page) > a.priest::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    left: -7px;
+    right: -7px;
+    top: calc(100% - 122px);
+    bottom: -24px;
+    pointer-events: none;
+    background: radial-gradient(ellipse at center,
+      rgba(12, 32, 54, .92) 12%, rgba(12, 32, 54, .80) 31%,
+      rgba(12, 32, 54, .56) 52%, rgba(12, 32, 54, 0) 74%);
+  }
+  .clergy:not(.clergy--page) > a.priest .priest__rank,
+  .clergy:not(.clergy--page) > a.priest .priest__name,
+  .clergy:not(.clergy--page) > a.priest .priest__role {
+    color: #fff;
+    text-shadow: 1px 1px 2px #102943, -1px 1px 2px #102943,
+                 1px -1px 2px #102943, -1px -1px 2px #102943,
+                 0 0 8px #102943;
+  }
+  .clergy:not(.clergy--page) > a.priest .priest__rank { font-size: .85rem; }
+  .clergy:not(.clergy--page) > a.priest .priest__name {
+    font-size: clamp(1.55rem, 2.45vw, 1.85rem);
+    font-weight: 700;
+  }
+  .clergy:not(.clergy--page) > a.priest .priest__role {
+    font-size: .95rem;
+    font-weight: 600;
+  }
+  .clergy:not(.clergy--page) > a.priest:focus-visible {
+    outline: 3px solid #ffe3a7;
+    outline-offset: 5px;
+  }
+}
