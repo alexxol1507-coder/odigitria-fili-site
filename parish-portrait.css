@@ -62,14 +62,24 @@
   }
   .hero--smolensk .hero__text {
     width: fit-content; max-width: min(100%, 42rem); align-self: center; text-align: center;
-    background: rgba(14,39,67,.90); padding: 12px clamp(14px,3vw,26px) 15px; border-radius: 16px;
+    background: transparent; padding: 12px clamp(14px,3vw,26px) 15px;
   }
-  .hero--smolensk h1.hero__title { font-size: clamp(1.75rem,4.6vw,2.7rem); line-height: 1.08; margin: 0; text-shadow: none; }
+  .hero--smolensk h1.hero__title { font-size: clamp(1.75rem,4.6vw,2.7rem); line-height: 1.08; margin: 0;
+    text-shadow: 0 1px 3px #102943, 0 0 8px rgba(8,28,52,.78); }
   .hero--smolensk .ornament { display: none; }
   .hero--smolensk .hero__links { align-self: center; max-width: min(100%, 46rem); }
   .hero--smolensk .hero__actions, .hero--smolensk .hero__info { align-items: center; justify-content: center; margin-inline: auto; }
   .hero--smolensk .hero__actions { margin-block: 0 8px; }
   .hero--smolensk .hero__info { flex-direction: row; gap: 6px; }
+}
+/* Keep the date legible on the photo without a pill, including wide phones in landscape. */
+@media screen and (max-width: 860px),
+       screen and (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+  .topbar__date {
+    background: transparent;
+    border-radius: 0;
+    text-shadow: 0 1px 2px #102943, 0 0 5px rgba(8,28,52,.76);
+  }
 }
 @media screen and (max-width: 440px) {
   .hero--smolensk .hero__grid { padding-block-start: 4px; }
