@@ -1,0 +1,100 @@
+/* A single portrait of the completed church. Keep colour in the image;
+   put contrast behind words instead of tinting the entire photograph. */
+@media screen {
+  html { background: #193b62; }
+  body::before {
+    background: #193b62 url("../img/parish-sunlit-portrait.webp") right 42% / max(56vw, 75vh) auto no-repeat;
+  }
+  body::after {
+    background: linear-gradient(90deg, #193b62 0%, #193b62 43.9%, rgba(25,59,98,.86) 49%, rgba(25,59,98,.12) 65%, transparent 76%),
+                linear-gradient(180deg, rgba(7,28,58,.15), transparent 23%, transparent 88%, rgba(10,31,53,.13));
+  }
+  .hero--smolensk { background: none; padding: 0; }
+  .hero--smolensk .hero__grid {
+    min-height: clamp(440px, 67vh, 760px); box-sizing: border-box;
+    grid-template-columns: minmax(0, .98fr) minmax(0, 1fr);
+    grid-template-areas: "intro ." "links ."; grid-template-rows: auto auto;
+    align-content: center; gap: 0 clamp(20px, 3vw, 48px);
+    padding-block: clamp(32px, 6vh, 68px);
+  }
+  .hero--smolensk .hero__text { text-align: left; }
+  .hero--smolensk h1.hero__title {
+    color: #fff; font-size: clamp(2.4rem, 3.6vw, 4.35rem);
+    line-height: 1.06; letter-spacing: -.015em; text-wrap: balance; text-shadow: 0 2px 6px #183553;
+  }
+  .hero--smolensk h1.hero__title .accent { color: #ffe5ad; font-size: .79em; }
+  .hero--smolensk .ornament { justify-content: flex-start; color: #f5d399; }
+  .hero--smolensk .hero__actions, .hero--smolensk .hero__info { width: auto; margin-inline: 0; justify-content: flex-start; align-items: flex-start; }
+  .hero--smolensk .hero__actions { margin-block: 22px 14px; }
+  .hero--smolensk .btn { font-size: clamp(.95rem, 1.12vw, 1.05rem); min-height: 46px; }
+  .hero--smolensk .hero__actions .btn--primary { color: #122f4d; background: #ffe3a7; }
+  .hero--smolensk .hero__actions .btn--primary:hover { color: #102947; background: #ffedc8; }
+  .hero--smolensk .hero__actions .btn--ghost,
+  .hero--smolensk .hero__info li { background: #f4f8fc; color: #153350; }
+  .hero--smolensk .hero__info a { color: #18395b; font-size: .98rem; }
+  .topbar__date, .topbar__links a { color: #fff; background: rgba(15,41,71,.91); border-radius: 12px; padding: 4px 10px; }
+  .topbar__date .i, .topbar__links a .i { color: #ffe3a7; }
+  .topbar__links a:hover { color: #ffe3a7; }
+  .header .nav__link { color: #fff; background: rgba(18,44,74,.92); border: 1px solid rgba(220,237,251,.24); }
+  .header .nav__link:hover, .header .nav__link[aria-expanded="true"],
+  .header .nav__link[aria-current="page"] { color: #102b46; background: #edf5fc; }
+  .header .header__cta, .header .burger { background: #edf5fc; color: #163650; border-color: #b7cde0; }
+  .header :focus-visible, .topbar :focus-visible, .hero--smolensk :focus-visible { outline: 3px solid #ffc45f; outline-offset: 3px; }
+  .phero__text, .sec > .container > .sec-head {
+    box-sizing: border-box; width: fit-content; max-width: 100%; padding: clamp(16px,2.4vw,30px);
+    border-radius: 18px; background: rgba(248,251,255,.97); color: #183550;
+    box-shadow: 0 4px 18px rgba(11,39,66,.15);
+  }
+  .sec > .container > .sec-head--center { margin-inline: auto; }
+  .phero h1, .sec > .container > .sec-head h2 { color: #163650; text-shadow: none; }
+  .sheet { background: rgba(252,253,255,.97); }
+  .phero__text .eyebrow, .sec > .container > .sec-head .eyebrow { color: #345b7e; }
+  .sec > .container > .sec-head .sec-lead, .phero__lead { color: #30465b; }
+  .sec:not(.sec--band) > .container > .center .link-arrow { background: #edf5fc; color: #153854; padding: 8px 14px; border-radius: 14px; }
+}
+@media screen and (max-width: 860px) {
+  body::before { background-position: center 43%; background-size: cover; }
+  body::after { background: linear-gradient(180deg, rgba(8,28,52,.28), transparent 32%, transparent 77%, rgba(8,28,52,.15)); }
+  .hero--smolensk .hero__grid {
+    display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+    min-height: clamp(470px, calc(92svh - 98px), 890px);
+    padding-block: 12px 24px; gap: clamp(150px, 28svh, 330px);
+  }
+  .hero--smolensk .hero__text {
+    width: fit-content; max-width: min(100%, 42rem); align-self: center; text-align: center;
+    background: rgba(14,39,67,.90); padding: 12px clamp(14px,3vw,26px) 15px; border-radius: 16px;
+  }
+  .hero--smolensk h1.hero__title { font-size: clamp(1.75rem,4.6vw,2.7rem); line-height: 1.08; margin: 0; text-shadow: none; }
+  .hero--smolensk .ornament { display: none; }
+  .hero--smolensk .hero__links { align-self: center; max-width: min(100%, 46rem); }
+  .hero--smolensk .hero__actions, .hero--smolensk .hero__info { align-items: center; justify-content: center; margin-inline: auto; }
+  .hero--smolensk .hero__actions { margin-block: 0 8px; }
+  .hero--smolensk .hero__info { flex-direction: row; gap: 6px; }
+}
+@media screen and (max-width: 440px) {
+  .hero--smolensk .hero__grid { padding-block-start: 4px; }
+  .hero--smolensk .hero__actions { flex-direction: column; gap: 7px; }
+  .hero--smolensk .hero__actions .btn { width: min(100%, 21rem); min-height: 44px; }
+  .hero--smolensk .hero__info li { padding: 5px 10px; }
+  .hero--smolensk .hero__info a { font-size: .93rem; }
+}
+@media screen and (max-height: 540px) and (min-aspect-ratio: 4/3) {
+  .hero--smolensk .hero__grid { min-height: 350px; gap: 12px; }
+}
+/* Leave the bell-tower cross below the mobile title without washing out the sky. */
+@media screen and (max-width: 860px) and (orientation: portrait) {
+  body { --portrait-offset: clamp(80px, 212px - 14svh, 138px); }
+  body::before { background-color: #315782; background-position: center calc(43% + var(--portrait-offset)); }
+  body::after { background: linear-gradient(180deg, #315782 0 var(--portrait-offset), transparent calc(var(--portrait-offset) + 56px)); }
+}
+
+@media screen {
+  .sched-tools, .sched-church, .sched-panel > .hint, .feed__year, .month-sep {
+    box-sizing: border-box; max-width: 100%; color: #173753;
+    background: rgba(248,251,255,.97); border: 1px solid rgba(255,255,255,.9);
+    border-radius: 14px; padding: 10px clamp(12px,2vw,22px); text-shadow: none;
+  }
+  .sched-tools h2 { color: #173753; }
+  .sched-church, .sched-panel > .hint { width: fit-content; }
+  .sched-panel > .hint { font-size: .94rem; }
+}
