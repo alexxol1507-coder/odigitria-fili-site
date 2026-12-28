@@ -447,6 +447,7 @@ jobs:
       - name: Add Yandex Webmaster verification
         run: |
           printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 47ca407864241db6</body></html>' > site/yandex_47ca407864241db6.html
+          printf '%s\n' '<html><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8"></head><body>Verification: 1953c8beab98c34c</body></html>' > site/yandex_1953c8beab98c34c.html
       - name: Clarify the parish name and Moscow district on the homepage
         run: |
           python3 - <<'PY'
@@ -480,8 +481,12 @@ jobs:
           update_meta('name', 'description',
                       'Храм Смоленской иконы Божией Матери в Фили-Давыдкове (г. Москва): расписание богослужений, подача записок, жизнь прихода, воскресная школа, паломничества.')
           update_meta('property', 'og:description', 'Расписание богослужений, записки, жизнь прихода.')
+          replace_once('<h2>Дом Божий в Фили-Давыдкове</h2>',
+                       '<h2>Смоленский храм в районе Фили-Давыдково</h2>')
           replace_once('Храм построен по Программе строительства православных храмов в городе Москве.',
-                       'Храм построен в районе Фили-Давыдково, на Давыдковской улице, 19, по Программе строительства православных храмов в городе Москве.')
+                       'Храм Смоленской иконы Божией Матери построен в районе Фили-Давыдково, на Давыдковской улице, 19, по Программе строительства православных храмов в городе Москве.')
+          replace_once('Верхний престол освящён в честь Смоленской иконы Божией Матери, нижний — в честь Боголюбской иконы Божией Матери.',
+                       'Смоленская икона Божией Матери, именуемая «Одигитрия», дала храму его название. В её честь освящён верхний престол, нижний — в честь Боголюбской иконы Божией Матери.')
 
           pattern = re.compile(r'(<script\s+type="application/ld\+json"\s*>)(.*?)(</script>)', re.DOTALL)
           blocks = list(pattern.finditer(markup))
@@ -495,8 +500,12 @@ jobs:
           website = [node for node in nodes if node.get('@type') == 'WebSite' and node.get('url') == url]
           if data.get('@context') != 'https://schema.org' or len(church) != 1 or len(website) != 1:
               raise SystemExit('Unexpected parish identity in structured data.')
-          church[0]['alternateName'] = 'Храм Смоленской иконы Божией Матери в Фили-Давыдково'
-          church[0]['description'] = 'Православный храм в московском районе Фили-Давыдково по адресу: Давыдковская улица, 19.'
+          church[0]['alternateName'] = [
+              'Храм Смоленской иконы Божией Матери в Фили-Давыдково',
+              'Смоленский храм в Фили-Давыдково',
+          ]
+          church[0]['description'] = ('Смоленский храм («Одигитрия») расположен в московском районе Фили-Давыдково по адресу: '
+                                      'Давыдковская улица, 19. Верхний престол освящён в честь Смоленской иконы Божией Матери.')
           website[0]['description'] = description
           encoded = json.dumps(data, ensure_ascii=False, indent=2).replace('</', '<\\/')
           markup = markup[:block.start(2)] + '\n' + encoded + '\n' + markup[block.end(2):]
