@@ -32,7 +32,7 @@ jobs:
           test -s site/index.html
           test -s site/sitemap.xml
           test -s site/robots.txt
-      - name: Add the 25â€“27 December parish publications
+      - name: Add the 25–27 December parish publications
         run: |
           curl --fail --silent --show-error --location --retry 3 --output parish-update.tar.gz https://raw.githubusercontent.com/alexxol1507-coder/odigitria-fili-site/116466d6f682e833f993887edfeaa96162aafc2b/parish-2026-12-27.tar.gz
           printf '%s  parish-update.tar.gz\n' c280b7d7811a6fe6e641bf78969c9db1e5094eaabbdd9bcc48255ba76050e234 | sha256sum --check
@@ -143,7 +143,7 @@ jobs:
 
           site = Path('site')
           card = re.compile(r'<a class="ncard"(?=\s)[^>]*>.*?</a>', re.S)
-          video_badge = re.compile(r'</svg>\s*Ð²Ð¸Ð´ÐµÐ¾\s*</span>', re.I)
+          video_badge = re.compile(r'</svg>\s*видео\s*</span>', re.I)
           stylesheet = re.compile(r'(assets/css/style\.css)(?:\?v=[^"\s]*)?(?=")')
           def mark_video_card(match):
               html = match[0]
@@ -426,7 +426,7 @@ jobs:
           calendar = Path('site/raspisanie.html')
           html = calendar.read_text(encoding='utf-8')
           sections = re.finditer(r'<section(?=\s|>)[^>]*>(?:(?!<section\b).)*?</section>\n?', html, re.S)
-          extra = [section for section in sections if '<h2>ÐžÐ±Ñ‹Ñ‡Ð½Ñ‹Ð¹ Ñ€Ð°ÑÐ¿Ð¾Ñ€ÑÐ´Ð¾Ðº</h2>' in section[0]]
+          extra = [section for section in sections if '<h2>Обычный распорядок</h2>' in section[0]]
           if len(extra) != 1:
               raise SystemExit('Expected one generic service timetable.')
           section = extra[0]
