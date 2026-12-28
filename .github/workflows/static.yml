@@ -2,7 +2,7 @@ name: Publish parish website
 on:
   push:
     branches: [main]
-    paths: [.github/workflows/static.yml]
+    paths: [.github/workflows/static.yml, parish-sunlit-portrait.webp, parish-portrait.css, apply-parish-portrait.py]
   workflow_dispatch:
 
 permissions:
@@ -417,61 +417,18 @@ jobs:
           )
           script.write_text(js, encoding='utf-8')
           PY
-      - name: Apply the summer parish photograph
-        run: |
-          photo_base=https://raw.githubusercontent.com/alexxol1507-coder/odigitria-fili-site/b02f9427c81fef5836724ec2accab76cec22823b
-          curl --fail --silent --show-error --location --retry 3 --output site/assets/img/parish-church-desktop.webp "$photo_base/parish-church-desktop.webp"
-          curl --fail --silent --show-error --location --retry 3 --output site/assets/img/parish-church-mobile.webp "$photo_base/parish-church-mobile.webp"
-          printf '%s\n' \
-            'a4837887035f2b2c0e703833412f49aeaa61c02d730750b4e7e0b666e32547ee  site/assets/img/parish-church-desktop.webp' \
-            '57fd249407c995784cd21937e8999259b9110a0cc198677d82020744ed8bea48  site/assets/img/parish-church-mobile.webp' | sha256sum --check
-          python3 - <<'PY'
-          from pathlib import Path
-
-          site = Path('site')
-          footer = '<div class="footer__bottom"><div class="container footer__bottom-in">'
-          href = 'https://github.com/alexxol1507-coder/odigitria-fili-site/blob/b02f9427c81fef5836724ec2accab76cec22823b/parish-photo-credits.md'
-          link = f'<a class="footer__photo-source" href="{href}">Источник фотографии</a>'
-          old_version = 'assets/css/style.css?v=parish-navigation-5'
-          new_version = 'assets/css/style.css?v=parish-photo-1'
-
-          for page in sorted(site.rglob('*.html')):
-              html = page.read_text(encoding='utf-8')
-              if old_version not in html:
-                  continue
-              if html.count(footer) != 1:
-                  raise SystemExit(f'Unexpected parish footer in {page}.')
-              html = html.replace(footer, footer + '\n    ' + link, 1)
-              page.write_text(html.replace(old_version, new_version, 1), encoding='utf-8')
-
-          with (site / 'assets/css/style.css').open('a', encoding='utf-8') as output:
-              output.write("""
-          @media screen {
-            body::before {
-              background: #d3e6f8 url("../img/parish-church-desktop.webp") center 33% / cover no-repeat;
-            }
-            body::after {
-              background: linear-gradient(112deg, rgba(234, 245, 255, .76), rgba(233, 245, 255, .62) 52%, rgba(239, 248, 255, .68));
-            }
-            .hero--smolensk {
-              background:
-                radial-gradient(ellipse at 75% 42%, rgba(251, 238, 203, .43), transparent 49%),
-                linear-gradient(174deg, rgba(247, 251, 255, .18), rgba(232, 243, 253, .10) 66%, transparent);
-            }
-            .footer__photo-source { color: #e7f2ff; }
-            .footer__photo-source:hover { color: #fff; }
-          }
-          @media screen and (max-width: 700px) {
-            body::before {
-              background-image: url("../img/parish-church-mobile.webp");
-              background-position: 45% 21%;
-            }
-            body::after {
-              background: linear-gradient(164deg, rgba(234, 245, 255, .76), rgba(236, 246, 255, .65) 52%, rgba(237, 247, 255, .72));
-            }
-          }
-          """)
-          PY
+      - name: Check out the selected parish portrait and presentation
+        uses: actions/checkout@v4
+        with:
+          path: presentation
+          persist-credentials: false
+          sparse-checkout: |
+            parish-sunlit-portrait.webp
+            parish-portrait.css
+            apply-parish-portrait.py
+          sparse-checkout-cone-mode: false
+      - name: Install the sunlit parish portrait across the website
+        run: python3 presentation/apply-parish-portrait.py site presentation
       - name: Keep the dated service calendar
         run: |
           python3 - <<'PY'
