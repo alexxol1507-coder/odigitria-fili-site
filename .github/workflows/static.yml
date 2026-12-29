@@ -1444,7 +1444,7 @@ jobs:
               path.write_text(value, encoding='utf-8')
           print('Linked the existing parish and Church entities, verified contact details and local navigation on three pages.')
           PY
-      - name: Cite the official source and expose the parish photograph and news feed
+      - name: Expose the parish photograph and news feed
         run: |
           python3 - <<'PY'
           from datetime import date
@@ -1456,7 +1456,6 @@ jobs:
 
           site = Path("site")
           origin = "https://www.odigitria-fili.ru/"
-          source = "https://mchs.gov.ru/deyatelnost/press-centr/novosti/4626274"
           photo = "assets/img/parish-sunlit-portrait.webp"
           assert (site / photo).is_file()
           assert (site / photo).stat().st_size == 122264
@@ -1483,13 +1482,6 @@ jobs:
               '        <figure class="photo-frame photo-frame--tall">'
           )
           s = replace_once(s, needle, figure, "history photographs")
-          s = replace_once(
-              s,
-              'храму Смоленской иконы Божией Матери присвоен статус главного храма МЧС России.</p>',
-              'храму Смоленской иконы Божией Матери присвоен статус главного храма МЧС России. '
-              f'<a href="{source}">Публикация МЧС России о храме и станции «Давыдково»</a>.</p>',
-              "MChS source on history page",
-          )
           about.write_text(s, encoding="utf-8")
 
           mchs = site / "glavnyy-hram-mchs.html"
@@ -1497,9 +1489,8 @@ jobs:
           needle = '<h1>Главный храм МЧС России</h1>'
           s = replace_once(
               s, needle,
-              needle + '\n      <p class="phero__lead">Храм Смоленской иконы Божией Матери в районе Фили-Давыдково. '
-              f'<a href="{source}">О храме на официальном сайте МЧС России</a>.</p>',
-              "MChS source on dedicated page",
+              needle + '\n      <p class="phero__lead">Храм Смоленской иконы Божией Матери в районе Фили-Давыдково.</p>',
+              "Parish identity on dedicated page",
           )
           mchs.write_text(s, encoding="utf-8")
 
@@ -1622,7 +1613,7 @@ jobs:
               "RSS subscription link",
           )
           news.write_text(s, encoding="utf-8")
-          print(f"Verified sources, original portrait, RSS ({len(records)} actual dated news items)")
+          print(f"Original portrait, parish identity, RSS ({len(records)} actual dated news items)")
           PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
