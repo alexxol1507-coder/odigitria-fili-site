@@ -511,6 +511,414 @@ jobs:
           page.write_text(markup, encoding='utf-8')
           print('Updated only the homepage description, location and structured aliases.')
           PY
+      - name: Apply the translucent parish theme
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          site = Path('site')
+          css = site / 'assets/css/style.css'
+          style = r'''/* Parish glass theme: only paint the surfaces; never fade their contents or media. */
+          @media screen {
+            :root {
+              --parish-glass: rgba(8, 28, 49, .68);
+              --parish-glass-dense: rgba(8, 28, 49, .70);
+              --parish-glass-control: rgba(8, 28, 49, .65);
+              --parish-glass-hover: rgba(8, 28, 49, .75);
+              --parish-glass-inset: rgba(8, 28, 49, .12);
+              --parish-glass-line: rgba(221, 238, 255, .23);
+              --parish-glass-line-strong: rgba(221, 238, 255, .56);
+              --parish-text: #f7fbff;
+              --parish-muted: #eaf3fc;
+              --parish-accent: #d7ecff;
+              --parish-gold: #ffe5ad;
+              --parish-glass-shadow: 0 8px 25px -14px rgba(2, 15, 31, .55);
+            }
+
+            /* Keep the established colour of the photograph, its positioning and crop. */
+            main, .drawer__panel, .header .nav__sub {
+              --ink: var(--parish-text);
+              --navy: var(--parish-text);
+              --muted: var(--parish-muted);
+              --sky-700: var(--parish-accent);
+              --sky-800: var(--parish-text);
+              --gold: var(--parish-gold);
+              --red: #ffd9d9;
+              --line: var(--parish-glass-line);
+              --line-soft: rgba(221, 238, 255, .16);
+              --glass: var(--parish-glass);
+              --glass-line: var(--parish-glass-line);
+              color: var(--parish-text);
+            }
+            main a:hover { color: #fff; }
+            main .eyebrow, main .ornament, main .post__date, main .event__date,
+            main .article__meta .i, main .facts li .i, main .guide h3 .i,
+            main .info-list .ic, main .feature__ic, main .tile__ic,
+            main .feast-line .i, main .addr-line .i, main .archive__label {
+              color: var(--parish-gold);
+            }
+            main .sec-lead, .phero__lead, .hero__lead,
+            .sec > .container > .sec-head .sec-lead, .more-box p,
+            .toc span, .year-sep small { color: var(--parish-muted); }
+
+            /* Section and article surfaces (32% of the background visible). */
+            .phero__text, .sec > .container > .sec-head, .sheet, .card, .panel,
+            .feature, .event, .ncard, .tile, .tile--accent, .post, .today,
+            .day, .routine__item, .archive details, .table-wrap, .sermon,
+            .quote-card, .more-box, .cta-band, .bankcard, .cart__item, .paper {
+              background: var(--parish-glass);
+              border-color: var(--parish-glass-line);
+              box-shadow: var(--parish-glass-shadow);
+              color: var(--parish-text);
+              backdrop-filter: none;
+              -webkit-backdrop-filter: none;
+            }
+            .phero__text, .sec > .container > .sec-head {
+              border: 1px solid var(--parish-glass-line);
+            }
+            .phero h1, .sec > .container > .sec-head h2,
+            .phero__text .eyebrow, .sec > .container > .sec-head .eyebrow {
+              color: var(--parish-text);
+              text-shadow: none;
+            }
+            .phero__text .eyebrow, .sec > .container > .sec-head .eyebrow {
+              color: var(--parish-gold);
+            }
+            .sheet::before { border-color: rgba(255, 229, 173, .16); }
+            /* The offset frame is decorative; the actual interior/church photograph remains untouched. */
+            .photo-frame::before { background: rgba(8, 28, 49, .15); border: 1px solid var(--parish-glass-line); }
+            .sheet--article, .post, .day, .table-wrap {
+              background: var(--parish-glass-dense);
+            }
+            .sheet :is(.feature, .post, .card, .more-box, .panel, .table-wrap,
+                       .routine__item, .quote-card, .sermon, .cart__item, .paper) {
+              background: var(--parish-glass-inset);
+              border-color: var(--parish-glass-line);
+              box-shadow: none;
+            }
+            .sec--tint, .sec--band, .sec--sky {
+              background: transparent;
+              border-color: transparent;
+            }
+
+            /* Breadcrumbs, topical markers and navigation: low-contrast borders, high-contrast type. */
+            .crumbs, .chip, .chip--gold, .filter, .toc a, .years a,
+            .subnav__list, .sched-tools, .sched-church, .sched-panel > .hint,
+            .feed__year, .month-sep, .feast-line, .addr-line, .checks li,
+            .stat, .qbig, .notice, .notice--gold, .notice--ok, .notice--err,
+            .copy-val, .name-hint, .done__num {
+              background: var(--parish-glass-control);
+              color: var(--parish-text);
+              border-color: var(--parish-glass-line);
+              box-shadow: none;
+              text-shadow: none;
+            }
+            .phero__text .crumbs, .ncard .chip, .sheet .chip, .post .chip,
+            .sheet :is(.feast-line, .addr-line, .checks li, .stat, .qbig, .notice,
+                       .notice--gold, .notice--ok, .notice--err, .copy-val, .name-hint, .done__num),
+            .post :is(.notice, .notice--gold, .notice--ok, .notice--err) {
+              background: var(--parish-glass-inset);
+            }
+            .crumbs a, .crumbs__sep, .subnav__a, .toc a, .years a,
+            .filter, .chip, .chip--gold, .sched-tools h2, .sched-church,
+            .feed__year, .month-sep, .feast-line, .addr-line { color: var(--parish-text); }
+            .chip--gold, .notice--gold, .addr-line, .name-hint { border-color: rgba(255, 229, 173, .44); }
+            .notice--ok { border-color: rgba(167, 229, 192, .54); }
+            .notice--err { border-color: rgba(255, 178, 181, .62); }
+            .notice .i, .notice--gold .i, .feast-line .i, .addr-line .i { color: var(--parish-gold); }
+            .notice--ok .i { color: #c9f3dc; }
+            .notice--err .i { color: #ffd2d4; }
+            .filter:hover, .filter.is-active, .subnav__a:hover, .subnav__a.is-current,
+            .toc a:hover, .years a:hover {
+              background: var(--parish-glass-hover);
+              border-color: var(--parish-glass-line-strong);
+              color: #fff;
+              box-shadow: none;
+            }
+            .subnav__a:hover, .subnav__a.is-current { background: rgba(221, 238, 255, .12); }
+            .filter.is-active, .subnav__a.is-current { border-color: var(--parish-gold); color: var(--parish-gold); }
+            .subnav__a.is-current { box-shadow: inset 0 -2px 0 var(--parish-gold); }
+            .filter.is-active { box-shadow: inset 0 -2px 0 var(--parish-gold); }
+
+            /* Buttons always change surface colour, never the opacity of their label. */
+            .btn, .btn--primary, .btn--ghost, .btn--soft, .btn--white, .btn--gold,
+            .hero--smolensk .hero__actions .btn--primary,
+            .hero--smolensk .hero__actions .btn--ghost,
+            .hero--smolensk .hero__info li, .topbar__date, .topbar__links a,
+            .header .burger, .header .burger:hover, .sec:not(.sec--band) > .container > .center .link-arrow {
+              background: var(--parish-glass-control);
+              color: #fff;
+              border-color: var(--parish-glass-line);
+              box-shadow: none;
+              text-shadow: none;
+            }
+            .btn--primary, .btn--gold, .hero--smolensk .hero__actions .btn--primary,
+            .btn--primary.btn--lg { border-color: rgba(255, 229, 173, .58); }
+            .btn--primary .i, .btn--gold .i, .hero--smolensk .hero__info .i,
+            .topbar__date .i, .topbar__links a .i { color: var(--parish-gold); }
+            .hero--smolensk .hero__info a { color: #fff; text-shadow: none; }
+            .hero--smolensk .hero__info a:hover, .topbar__links a:hover { color: #fff; text-decoration: underline; }
+            .btn:hover, .btn--primary:hover, .btn--ghost:hover, .btn--soft:hover,
+            .btn--white:hover, .btn--gold:hover,
+            .hero--smolensk .hero__actions .btn--primary:hover,
+            .hero--smolensk .hero__actions .btn--ghost:hover,
+            .sec:not(.sec--band) > .container > .center .link-arrow:hover {
+              background: var(--parish-glass-hover);
+              border-color: var(--parish-glass-line-strong);
+              color: #fff;
+              filter: none;
+            }
+            :is(.sheet, .today, .post, .feature, .sched-tools, .drawer__panel, .cta-band, .panel) .btn {
+              background: var(--parish-glass-inset);
+              color: #fff;
+            }
+            :is(.sheet, .today, .post, .feature, .sched-tools, .drawer__panel, .cta-band, .panel) .btn:hover {
+              background: rgba(221, 238, 255, .13);
+              border-color: var(--parish-glass-line-strong);
+              color: #fff;
+            }
+
+            /* Quick links, news and event cards retain all existing layout and media. */
+            .tile:hover, .tile--accent:hover, .ncard:hover, .event:hover, .feature--link:hover {
+              background: var(--parish-glass-hover);
+              color: #fff;
+              border-color: var(--parish-glass-line-strong);
+              box-shadow: var(--parish-glass-shadow);
+            }
+            .tile b, .tile span, .tile--accent b, .tile--accent span, .ncard h4, .ncard p,
+            .ncard__meta, .feature p, .feature li, .event p, .info-list b,
+            .info-list span, .info-list a, .priest__text, .priest--wide .priest__text {
+              color: var(--parish-text);
+            }
+            .tile__ic, .tile--accent .tile__ic, .feature__ic, .info-list .ic,
+            .georg-card__ic, .nav__ic {
+              background: rgba(221, 238, 255, .09);
+              color: var(--parish-gold);
+              border: 1px solid rgba(221, 238, 255, .14);
+              box-shadow: none;
+            }
+            .ncard__ph, .ncard__ph--icon {
+              background: rgba(8, 28, 49, .12);
+              color: var(--parish-accent);
+            }
+            .ncard__ph--icon span, .ncard__ph--quote { color: var(--parish-text); }
+            .clergy--page .priest {
+              background: var(--parish-glass);
+              color: var(--parish-text);
+              border-color: var(--parish-glass-line);
+              box-shadow: var(--parish-glass-shadow);
+            }
+            .clergy--page .priest__rank, .clergy--page .priest__name, .clergy--page .priest__role {
+              color: var(--parish-text);
+            }
+
+            /* Calendar: readable times, feast colour, and a clear selected day, including past services. */
+            .today__date {
+              background: rgba(8, 28, 49, .14);
+              color: #fff;
+              border-right: 1px solid var(--parish-glass-line);
+            }
+            .today__date::after { background: none; }
+            .today__body, .today__head, .today__next, .svc-list { background: transparent; }
+            .today__next h4, .today__empty, .day__wd, .day__svc, .day__svc .who,
+            .svc__who, .next-list b, .next-time { color: var(--parish-muted); }
+            .svc, .svc.is-next {
+              background: var(--parish-glass-inset);
+              border-color: var(--parish-glass-line);
+              box-shadow: none;
+              color: var(--parish-text);
+            }
+            .svc.is-next { border-color: rgba(255, 229, 173, .68); }
+            .svc.is-past, .day.is-past { opacity: 1; }
+            .svc.is-past { border-color: rgba(221, 238, 255, .16); }
+            .svc__church, .svc__time, .day__svc time, .next-time { color: var(--parish-accent); }
+            .svc__badge, .day__badge {
+              background: rgba(8, 28, 49, .18);
+              color: var(--parish-gold);
+              border: 1px solid rgba(255, 229, 173, .44);
+            }
+            .sched-tabs label {
+              background: var(--parish-glass-control);
+              border-color: var(--parish-glass-line);
+              color: var(--parish-text);
+              box-shadow: none;
+            }
+            .sched-tabs label small { color: var(--parish-muted); }
+            .sched-tabs label:hover { background: var(--parish-glass-hover); border-color: var(--parish-glass-line-strong); }
+            #tab-smol:checked ~ .sched-tabs label[for="tab-smol"],
+            #tab-georg:checked ~ .sched-tabs label[for="tab-georg"] {
+              background: var(--parish-glass-dense);
+              color: #fff;
+              border-color: var(--parish-gold);
+              box-shadow: inset 0 -3px 0 rgba(255, 229, 173, .72);
+            }
+            #tab-smol:checked ~ .sched-tabs label[for="tab-smol"] small,
+            #tab-georg:checked ~ .sched-tabs label[for="tab-georg"] small { color: var(--parish-muted); }
+            .day__date, .day--sun .day__date, .day--feast .day__date,
+            .day.is-today .day__date {
+              background: rgba(8, 28, 49, .12);
+              border-color: var(--parish-glass-line);
+            }
+            .day--sun .day__date, .day--feast .day__date { background: rgba(80, 31, 44, .14); }
+            .day__num, .day__saints { color: #fff; }
+            .day--sun .day__num, .day--feast .day__num, .day--feast .day__saints,
+            .next-list .feast { color: #ffd8d8; }
+            .day.is-today { border-color: var(--parish-gold); box-shadow: inset 0 0 0 1px rgba(255, 229, 173, .65); }
+            .day.is-today .day__date { background: rgba(40, 105, 163, .16); }
+            .day.is-today .day__num, .day.is-today .day__wd { color: var(--parish-gold); }
+
+            /* Article links, quotations, notices, and controls; printing keeps the original light styling. */
+            .prose blockquote, .scripture, .pull {
+              background: var(--parish-glass-inset);
+              color: var(--parish-text);
+              border-color: rgba(255, 229, 173, .48);
+            }
+            .pull footer, .prose .ref, .prose .sign, .qbig footer { color: var(--parish-gold); }
+            .prose ul li::before, .checks li::before { box-shadow: none; }
+            .tg-video, .article__nav a, .choice label, .kinds label,
+            .input, select.input, textarea.input, .icon-btn, .name-hint button {
+              background: var(--parish-glass-control);
+              border-color: var(--parish-glass-line);
+              color: var(--parish-text);
+              box-shadow: none;
+            }
+            .sheet :is(.tg-video, .article__nav a, .choice label, .kinds label, .input, .icon-btn,
+                       .name-hint button), .post .tg-video, .panel :is(.choice label, .kinds label, .input, .icon-btn) {
+              background: var(--parish-glass-inset);
+            }
+            .tg-video:hover, .article__nav a:hover, .choice label:hover, .kinds label:hover, .icon-btn:hover,
+            .choice input:checked + label, .kinds input:checked + label { background: rgba(221, 238, 255, .12); color: #fff; border-color: var(--parish-glass-line-strong); }
+            .choice input:checked + label, .kinds input:checked + label { border-color: var(--parish-gold); box-shadow: none; }
+            .input::placeholder { color: var(--parish-muted); }
+            .input:focus { border-color: var(--parish-gold); box-shadow: 0 0 0 2px rgba(255, 229, 173, .28); }
+            .input.is-invalid { border-color: #ffd2d4; box-shadow: 0 0 0 2px rgba(255, 178, 181, .25); }
+            select.input option { background: #193550; color: #fff; }
+            .table th, .archive details[open] summary { background: rgba(221, 238, 255, .10); color: var(--parish-text); }
+            .paper__kind, .paper__names, .paper__foot, .jr-meta, .cart__item span, .cart__empty { color: var(--parish-muted); }
+            .paper--u .paper__title, .paper--u .cross, .choice--u .cross, .cart__item.u .cross { color: var(--parish-text); }
+            .paper__names li.empty { color: var(--parish-muted); }
+            .paper::before { border-color: var(--parish-glass-line); }
+
+            /* These are content media, not background-photo panels: preserve their original controls and pixels. */
+            main .map { --navy: #12345a; --muted: #5a6a7c; --red: #b2333b; border-color: var(--parish-glass-line); }
+            main .vplay { --sky-700: #1f60a0; }
+            .vplay__btn { color: #1f60a0; }
+
+            /* Header dropdown, mobile drawer, tabbar and footer. */
+            .header .nav__sub ul, .drawer__panel {
+              background: var(--parish-glass-dense);
+              border-color: var(--parish-glass-line);
+              color: var(--parish-text);
+              box-shadow: var(--parish-glass-shadow);
+              backdrop-filter: none;
+              -webkit-backdrop-filter: none;
+            }
+            .drawer { background: rgba(8, 28, 49, .16); }
+            /* A modal drawer shows the parish photograph, not duplicate text from the underlying page. */
+            body:has(.drawer.is-open) > :is(.topbar, main, .footer, .totop) { visibility: hidden; }
+            body:has(.drawer.is-open) > :is(.header, .tabbar) { clip-path: inset(0 0 100% 0); }
+            .header .nav__sub ul { backdrop-filter: blur(2px); -webkit-backdrop-filter: blur(2px); }
+            .nav__sub a, .nav__tx b, .nav__tx small, .drawer__home, .drawer__title,
+            .drawer__link, .drawer__group summary, .drawer__group a,
+            .drawer__foot, .drawer__foot a, .drawer__foot span { color: var(--parish-text); }
+            .drawer__h, .drawer__home .i, .drawer__group a .i { color: var(--parish-gold); }
+            .nav__sub a:hover, .drawer__link:hover, .drawer__group summary:hover, .drawer__group a:hover {
+              background: rgba(221, 238, 255, .12); color: #fff;
+            }
+            .nav__sub a:hover .nav__ic { background: rgba(221, 238, 255, .14); color: var(--parish-gold); }
+            .drawer__close, .totop {
+              background: var(--parish-glass-control);
+              color: #fff;
+              border-color: var(--parish-glass-line);
+              box-shadow: var(--parish-glass-shadow);
+            }
+            .tabbar {
+              background: var(--parish-glass-dense);
+              border-color: var(--parish-glass-line);
+              backdrop-filter: blur(2px);
+              -webkit-backdrop-filter: blur(2px);
+            }
+            .tabbar__a, .tabbar__a--accent, .tabbar__a:hover { color: #fff; }
+            .tabbar__a.is-active, .tabbar__a--accent { color: var(--parish-gold); }
+            .tabbar__a--accent .i { background: rgba(221, 238, 255, .14); color: #fff; box-shadow: none; }
+            .footer {
+              background: linear-gradient(180deg, rgba(8, 28, 49, .68), rgba(8, 28, 49, .73));
+              color: #fff;
+              border-color: var(--parish-glass-line);
+            }
+            .footer::before { background: none; }
+            .footer__h, .footer__bottom-in, .footer__list a { color: var(--parish-muted); }
+            .footer__prayer { color: var(--parish-gold); }
+
+            /* Clear keyboard focus with a second dark edge on the light parts of the photograph. */
+            :where(main, .header, .topbar, .drawer__panel, .tabbar, .footer) :focus-visible,
+            .drawer :focus-visible, .header .nav__sub :focus-visible,
+            #tab-smol:focus-visible ~ .sched-tabs label[for="tab-smol"],
+            #tab-georg:focus-visible ~ .sched-tabs label[for="tab-georg"],
+            .choice input:focus-visible + label, .kinds input:focus-visible + label {
+              outline: 3px solid #ffe5ad;
+              outline-offset: 3px;
+            }
+
+            /* The owner's previously requested borderless navigation remains borderless. */
+            .header .nav__link, .header .header__cta,
+            .header .nav__link:hover, .header .nav__link[aria-expanded="true"],
+            .header .nav__link[aria-current="page"], .header .nav__link.is-active,
+            .header .header__cta:hover { background: transparent; border-color: transparent; }
+          }
+          @media screen and (max-width: 860px),
+                 screen and (hover: none) and (pointer: coarse) and (orientation: landscape) and (max-height: 540px) {
+            /* Do not restore the title/date panels or clergy caption backgrounds on mobile. */
+            .hero--smolensk .hero__text, .topbar__date { background: transparent; border-color: transparent; box-shadow: none; }
+            .topbar__date { text-shadow: 0 1px 2px #102943, 0 0 5px rgba(8,28,52,.76); }
+            .clergy:not(.clergy--page) > a.priest::after { content: none; background: none; }
+          }
+
+          @media screen and (max-width: 380px) {
+            .drawer__quick { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+            .drawer__quick .btn { width: 100%; min-width: 0; justify-content: center; white-space: normal; }
+          }
+
+          /* The calendar is also a paper handout: the screen theme never bleeds into print. */
+          @media print {
+            html, html body { --ink: #000; --navy: #000; --muted: #111; --sky-700: #000; background: #fff !important; color: #000 !important; }
+            main { color: #000 !important; }
+            body::before, body::after { display: none !important; }
+            .sched-tools, .sched-church, .sched-panel, .day, .day__date,
+            .day.is-today .day__date, .day--sun .day__date, .day--feast .day__date {
+              background: #fff !important;
+              color: #000 !important;
+              box-shadow: none !important;
+            }
+            .sched-panel h2, .day__num, .day__wd, .day__saints, .day__svc, .day__svc time, .day__svc .who {
+              color: #000 !important;
+              text-shadow: none !important;
+            }
+            .day__badge { background: #fff !important; color: #000 !important; border: 1px solid #777; }
+            .day.is-past { opacity: 1; }
+          }
+          '''
+          with css.open('a', encoding='utf-8') as output:
+              output.write('\n' + style + '\n')
+
+          old = 'assets/css/style.css?v=parish-portrait-5'
+          new = 'assets/css/style.css?v=parish-glass-6'
+          updated = 0
+          for page in sorted(site.rglob('*.html')):
+              markup = page.read_text(encoding='utf-8')
+              n = markup.count(old)
+              if n == 0:
+                  continue
+              if n != 1:
+                  raise SystemExit(f'Unexpected stylesheet references: {page}')
+              page.write_text(markup.replace(old, new, 1), encoding='utf-8')
+              updated += 1
+          urls = ET.parse(site/'sitemap.xml').findall('.//{*}loc')
+          if len(urls) != 92 or updated < len(urls):
+              raise SystemExit(f'Unexpected theme coverage: {updated} pages, {len(urls)} sitemap URLs')
+          print(f'Applied a translucent theme to {updated} HTML pages without changing their content.')
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
