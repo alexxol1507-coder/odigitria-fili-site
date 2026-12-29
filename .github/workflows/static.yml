@@ -1444,6 +1444,186 @@ jobs:
               path.write_text(value, encoding='utf-8')
           print('Linked the existing parish and Church entities, verified contact details and local navigation on three pages.')
           PY
+      - name: Cite the official source and expose the parish photograph and news feed
+        run: |
+          python3 - <<'PY'
+          from datetime import date
+          from html.parser import HTMLParser
+          from pathlib import Path
+          from urllib.parse import urljoin
+          from xml.etree import ElementTree as ET
+          import re
+
+          site = Path("site")
+          origin = "https://www.odigitria-fili.ru/"
+          source = "https://mchs.gov.ru/deyatelnost/press-centr/novosti/4626274"
+          photo = "assets/img/parish-sunlit-portrait.webp"
+          assert (site / photo).is_file()
+          assert (site / photo).stat().st_size == 122264
+
+          def replace_once(text, old, new, label):
+              if text.count(old) != 1:
+                  raise RuntimeError(f"Unexpected markup for {label}")
+              return text.replace(old, new, 1)
+
+          # Existing history layout, existing parish-supplied image. Keep the older
+          # service photograph and use the same keyboard/touch viewer as the gallery.
+          about = site / "o-hrame.html"
+          s = about.read_text(encoding="utf-8")
+          assert s.count(f'src="{photo}"') == 0
+          needle = '<div class="stack">\n        <figure class="photo-frame photo-frame--tall">'
+          figure = (
+              '<div class="stack">\n'
+              '        <figure class="photo-frame photo-frame--tall">'
+              f'<a href="{photo}" data-lb data-w="768" data-h="1024">'
+              f'<img src="{photo}" width="768" height="1024" '
+              'alt="Каменный храм Смоленской иконы Божией Матери в Фили-Давыдково в солнечный день" '
+              'loading="lazy" decoding="async"></a>'
+              '<figcaption>Смоленский храм в районе Фили-Давыдково</figcaption></figure>\n'
+              '        <figure class="photo-frame photo-frame--tall">'
+          )
+          s = replace_once(s, needle, figure, "history photographs")
+          s = replace_once(
+              s,
+              'храму Смоленской иконы Божией Матери присвоен статус главного храма МЧС России.</p>',
+              'храму Смоленской иконы Божией Матери присвоен статус главного храма МЧС России. '
+              f'<a href="{source}">Публикация МЧС России о храме и станции «Давыдково»</a>.</p>',
+              "MChS source on history page",
+          )
+          about.write_text(s, encoding="utf-8")
+
+          mchs = site / "glavnyy-hram-mchs.html"
+          s = mchs.read_text(encoding="utf-8")
+          needle = '<h1>Главный храм МЧС России</h1>'
+          s = replace_once(
+              s, needle,
+              needle + '\n      <p class="phero__lead">Храм Смоленской иконы Божией Матери в районе Фили-Давыдково. '
+              f'<a href="{source}">О храме на официальном сайте МЧС России</a>.</p>',
+              "MChS source on dedicated page",
+          )
+          mchs.write_text(s, encoding="utf-8")
+
+          # These two content/link changes are substantive. Date is the actual date
+          # of this editorial improvement, not the date of each workflow rerun.
+          # Keep the already-submitted XML sitemap structure and URL set unchanged.
+          sitemap = site / "sitemap.xml"
+          s = sitemap.read_text(encoding="utf-8")
+          for path in ("o-hrame", "glavnyy-hram-mchs"):
+              loc = f"    <loc>{origin}{path}</loc>"
+              s = replace_once(s, loc + "\n  </url>", loc + "\n    <lastmod>2026-12-29</lastmod>\n  </url>", f"{path} lastmod")
+          sitemap.write_text(s, encoding="utf-8")
+          canonical_urls = set(ET.fromstring(s).itertext())
+          canonical_urls = {value.strip() for value in canonical_urls if value.strip().startswith(origin)}
+
+          # RSS 2.0 generated from the existing public news cards. No fabricated
+          # publication hours: the source supplies day precision, kept as dc:date.
+          # Feed is complementary to the XML sitemap and remains useful to readers.
+          class NewsCards(HTMLParser):
+              def __init__(self):
+                  super().__init__(convert_charrefs=True)
+                  self.cards = []
+                  self.card = None
+                  self.field = None
+
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "a" and "ncard" in attrs.get("class", "").split():
+                      if self.card is not None:
+                          raise RuntimeError("Nested news-card link")
+                      self.card = {"href": attrs.get("href", ""), "date": "", "title": [], "description": []}
+                  if self.card is not None:
+                      if tag == "time":
+                          if self.card["date"]:
+                              raise RuntimeError("Multiple dates in a news card")
+                          self.card["date"] = attrs.get("datetime", "")
+                      elif tag in ("h3", "p"):
+                          self.field = "title" if tag == "h3" else "description"
+
+              def handle_data(self, data):
+                  if self.card is not None and self.field:
+                      self.card[self.field].append(data)
+
+              def handle_endtag(self, tag):
+                  if self.card is not None:
+                      if tag in ("h3", "p"):
+                          self.field = None
+                      elif tag == "a":
+                          self.cards.append(self.card)
+                          self.card = None
+                          self.field = None
+
+          news = site / "zhizn.html"
+          s = news.read_text(encoding="utf-8")
+          parser = NewsCards()
+          parser.feed(s)
+          parser.close()
+          assert parser.card is None and parser.cards
+          records = []
+          seen = set()
+          for card in parser.cards:
+              day = card["date"]
+              if not day:
+                  continue
+              parsed_date = date.fromisoformat(day)
+              if parsed_date.isoformat() != day:
+                  raise RuntimeError("Expected day-precision date")
+              title = " ".join("".join(card["title"]).split())
+              summary = " ".join("".join(card["description"]).split())
+              url = urljoin(origin, card["href"])
+              if not re.fullmatch(r"https://www\.odigitria-fili\.ru/zhizn/[0-9]+", url):
+                  raise RuntimeError(f"Unexpected news URL {url}")
+              if url in seen or url not in canonical_urls or not title:
+                  raise RuntimeError(f"Duplicate or noncanonical news URL {url}")
+              article = site / "zhizn" / (url.rsplit("/", 1)[-1] + ".html")
+              article_html = article.read_text(encoding="utf-8")
+              if f'<link rel="canonical" href="{url}">' not in article_html or f'<time datetime="{day}">' not in article_html:
+                  raise RuntimeError(f"Unverified news-card date or canonical: {url}")
+              seen.add(url)
+              records.append((day, url, title, summary))
+          records.sort(key=lambda entry: entry[0], reverse=True)
+          assert records and len(records) <= len(parser.cards)
+          records = records[:20]
+
+          atom_ns = "http://www.w3.org/2005/Atom"
+          dc_ns = "http://purl.org/dc/elements/1.1/"
+          ET.register_namespace("atom", atom_ns)
+          ET.register_namespace("dc", dc_ns)
+          rss = ET.Element("rss", {"version": "2.0"})
+          channel = ET.SubElement(rss, "channel")
+          ET.SubElement(channel, "title").text = "Новости прихода Смоленского храма в Фили-Давыдково"
+          ET.SubElement(channel, "link").text = origin + "zhizn"
+          ET.SubElement(channel, "description").text = "Последние новости и объявления прихода."
+          ET.SubElement(channel, "language").text = "ru"
+          ET.SubElement(channel, f"{{{atom_ns}}}link", {"href": origin + "rss.xml", "rel": "self", "type": "application/rss+xml"})
+          for day, url, title, summary in records:
+              item = ET.SubElement(channel, "item")
+              ET.SubElement(item, "title").text = title
+              ET.SubElement(item, "link").text = url
+              ET.SubElement(item, "guid", {"isPermaLink": "true"}).text = url
+              ET.SubElement(item, f"{{{dc_ns}}}date").text = day
+              if summary:
+                  ET.SubElement(item, "description").text = summary
+          ET.indent(rss, space="  ")
+          ET.ElementTree(rss).write(site / "rss.xml", encoding="utf-8", xml_declaration=True)
+
+          # Standard reader autodiscovery and a real visible link in the existing
+          # news heading. Do not crowd the horizontal mobile section navigation.
+          # No third-party service, analytics or redirects.
+          needle = f'<link rel="canonical" href="{origin}zhizn">'
+          s = replace_once(
+              s, needle,
+              needle + f'\n<link rel="alternate" type="application/rss+xml" title="Новости прихода — RSS" href="{origin}rss.xml">',
+              "RSS autodiscovery",
+          )
+          needle = '<h1>Новости прихода</h1>'
+          s = replace_once(
+              s, needle,
+              needle + '\n      <p class="phero__lead"><a href="./rss.xml" type="application/rss+xml" rel="alternate">Подписаться на новости (RSS)</a></p>',
+              "RSS subscription link",
+          )
+          news.write_text(s, encoding="utf-8")
+          print(f"Verified sources, original portrait, RSS ({len(records)} actual dated news items)")
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
