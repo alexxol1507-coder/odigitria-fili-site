@@ -1288,6 +1288,162 @@ jobs:
           sitemap_path.write_text(sitemap, encoding='utf-8')
           print(f'Fixed photo viewer on {css_updated}/{js_updated} HTML pages, clarified {album_updated} album titles, and recorded the verified homepage lastmod.')
           PY
+      - name: Connect the verified parish identity and local information
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import copy
+          import json
+          import re
+          from html import unescape
+
+          site = Path('site')
+          home = site / 'index.html'
+          about = site / 'o-hrame.html'
+          contacts = site / 'kontakty.html'
+          url = 'https://www.odigitria-fili.ru/'
+          main = home.read_text(encoding='utf-8')
+          history = about.read_text(encoding='utf-8')
+          contact = contacts.read_text(encoding='utf-8')
+
+          def once(markup, old, new, label):
+              if markup.count(old) != 1:
+                  raise SystemExit(f'Expected exactly one {label}; review local entity update.')
+              return markup.replace(old, new, 1)
+
+          # Existing map coordinates exactly match the actual mapped place of worship
+          # (OpenStreetMap way 720085485). The independently verified postal code is
+          # shown on the public-facing contact cards as well as in structured data.
+          for field in ('55.7204394', '37.4678409', '+74997137575', 'Chaps222@yandex.ru'):
+              if field not in main or field not in contact:
+                  raise SystemExit(f'Parish contact data changed: {field}')
+          if 'id="smolenskaya"' not in history or 'id="ikony"' not in history:
+              raise SystemExit('Expected the existing icon-history sections.')
+          album = site / 'galereya/prestolnyy-prazdnik-2026.html'
+          if not album.is_file() or '10 августа 2026' not in album.read_text(encoding='utf-8'):
+              raise SystemExit('Expected the documented 10 August 2026 photo album.')
+
+          old_address = '<b>Адрес</b><span>г. Москва, ул. Давыдковская, д. 19</span>'
+          new_address = '<b>Адрес</b><span>121352, г. Москва, ул. Давыдковская, д. 19</span>'
+          main = once(main, old_address, new_address, 'homepage address card')
+          contact = once(contact, old_address, new_address, 'contact address card')
+
+          # Two useful, crawlable links between existing, relevant sections of the site.
+          # Preserve the existing headings, complete name, intro text, and original button.
+          main = once(
+              main,
+              'В её честь освящён верхний престол, нижний — в честь Боголюбской иконы Божией Матери.</p>',
+              'В её честь освящён верхний престол, нижний — в честь Боголюбской иконы Божией Матери. '
+              'Престольный праздник верхнего храма — 10 августа, нижнего — 1 июля.</p>',
+              'homepage church information')
+          history_button = ('<div class="map-links"><a class="btn btn--ghost" href="./o-hrame">История храма'
+                            '<svg class="i" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" '
+                            'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/>'
+                            '</svg></a></div>')
+          main = once(main, history_button,
+                      history_button[:-6] + '<a class="btn btn--ghost" href="./o-hrame#smolenskaya">'
+                      'Смоленская икона</a></div>', 'homepage history button')
+          old_feast = ('Празднование — <strong>10 августа</strong> (28 июля по старому стилю). '
+                       'Престольный праздник верхнего храма.</span></p>')
+          history = once(history, old_feast, old_feast +
+                         '\n        <p>В храме в районе Фили-Давыдково верхний престол освящён в честь Смоленской иконы Божией Матери.</p>'
+                         '\n        <div class="map-links"><a class="btn btn--ghost" href="./galereya/prestolnyy-prazdnik-2026">'
+                         'Фото 10 августа 2026</a></div>',
+                         'Smolensk icon feast section')
+
+          pattern = re.compile(r'(<script\s+type="application/ld\+json"\s*>)(.*?)(</script>)', re.S)
+          blocks = list(pattern.finditer(main))
+          if len(blocks) != 1:
+              raise SystemExit('Expected exactly one existing homepage JSON-LD script.')
+          block = blocks[0]
+          data = json.loads(block.group(2))
+          nodes = data['@graph']
+          churches = [n for n in nodes if n.get('@type') == 'Church' and n.get('@id') == url + '#church']
+          websites = [n for n in nodes if n.get('@type') == 'WebSite' and n.get('@id') == url + '#website']
+          if len(nodes) != 2 or len(churches) != 1 or len(websites) != 1 or data.get('@context') != 'https://schema.org':
+              raise SystemExit('Unexpected existing parish schema: review rather than duplicate identities.')
+          church, website = churches[0], websites[0]
+          if website.get('publisher') != {'@id': church['@id']} or church.get('url') != url or website.get('url') != url:
+              raise SystemExit('Unexpected existing publisher or canonical identity.')
+          if church['address'].get('streetAddress') != 'Давыдковская улица, 19' or church['address'].get('addressLocality') != 'Москва':
+              raise SystemExit('Church address has changed.')
+
+          church['address'].update({'postalCode': '121352', 'addressRegion': 'Москва'})
+          church['telephone'] = '+74997137575'
+          church['geo'] = {'@type': 'GeoCoordinates', 'latitude': 55.7204394, 'longitude': 37.4678409}
+          osm = 'https://www.openstreetmap.org/way/720085485'
+          if osm not in church['sameAs']:
+              church['sameAs'].append(osm)
+          church['mainEntityOfPage'] = {'@id': url + '#webpage'}
+          # Keep the existing preview image and add the real, published photograph.
+          portrait = url + 'assets/img/parish-sunlit-portrait.webp'
+          if not (site / 'assets/img/parish-sunlit-portrait.webp').is_file():
+              raise SystemExit('Expected the existing parish portrait.')
+          church['image'] = [church['image'], portrait]
+
+          # Distinguish the physical building (Church is a PlaceOfWorship/Place) from
+          # the operating parish (Organization), a valid publisher for the WebSite.
+          # Both reuse the same verified public contact details and name. Do not model a
+          # church as a commercial LocalBusiness or infer unconfirmed opening hours.
+          parish = {
+              '@type': 'Organization',
+              '@id': url + '#parish',
+              'name': church['name'],
+              'alternateName': copy.deepcopy(church['alternateName']),
+              'url': url,
+              'description': 'Православный приход храма Смоленской иконы Божией Матери в Москве, район Фили-Давыдково.',
+              'telephone': church['telephone'],
+              'email': 'Chaps222@yandex.ru',
+              'address': copy.deepcopy(church['address']),
+              'location': {'@id': church['@id']},
+              'sameAs': ['https://t.me/hramfili', 'https://max.ru/join/jd4hor_tpo0-Xwt_MxvkIrWWWRVE5QOUvaMUajTIGQk'],
+          }
+          for social in parish['sameAs']:
+              if f'href="{social}"' not in main or f'href="{social}"' not in contact:
+                  raise SystemExit(f'Expected the published parish social profile: {social}')
+          website['publisher'] = {'@id': parish['@id']}
+          website['inLanguage'] = 'ru-RU'
+          website['alternateName'] = 'Смоленский храм в Фили-Давыдково'
+          homepage = {
+              '@type': 'WebPage', '@id': url + '#webpage', 'url': url,
+              'name': website['name'], 'description': website['description'], 'inLanguage': 'ru-RU',
+              'isPartOf': {'@id': website['@id']},
+              'mainEntity': {'@id': church['@id']},
+              'about': {'@id': parish['@id']},
+              'primaryImageOfPage': {'@type': 'ImageObject', 'url': portrait},
+          }
+          nodes.extend([parish, homepage])
+          def encode(graph):
+              return json.dumps(graph, ensure_ascii=False, indent=2).replace('</', '<\\/')
+          main = main[:block.start(2)] + '\n' + encode(data) + '\n' + main[block.end(2):]
+
+          # The actual contacts page also describes the very same entities. Use the same
+          # stable IDs, rather than inventing another organization or mapping a second church.
+          contact_url = url + 'kontakty'
+          if ('<link rel="canonical" href="' + contact_url + '">') not in contact or pattern.search(contact):
+              raise SystemExit('Unexpected contacts canonical or existing JSON-LD.')
+          m = re.search(r'<meta name="description" content="([^"]+)">', contact)
+          if not m:
+              raise SystemExit('Missing contacts description.')
+          contact_church = copy.deepcopy(church)
+          # The canonical homepage defines this relation.
+          contact_church.pop('mainEntityOfPage')
+          contact_page = {
+              '@type': 'ContactPage', '@id': contact_url + '#webpage', 'url': contact_url,
+              'name': 'Контакты и проезд — ' + church['name'],
+              'description': unescape(m.group(1)), 'inLanguage': 'ru-RU',
+              'isPartOf': {'@id': website['@id']},
+              'mainEntity': {'@id': parish['@id']}, 'about': {'@id': church['@id']},
+          }
+          contact_data = {'@context': 'https://schema.org', '@graph': [contact_church, copy.deepcopy(parish), contact_page]}
+          contact = once(contact, '</head>', '<script type="application/ld+json">\n' + encode(contact_data) + '\n</script>\n</head>',
+                         'contacts head ending')
+
+          # Write only these three pages after every expected source invariant passes.
+          for path, value in ((home, main), (about, history), (contacts, contact)):
+              path.write_text(value, encoding='utf-8')
+          print('Linked the existing parish and Church entities, verified contact details and local navigation on three pages.')
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
