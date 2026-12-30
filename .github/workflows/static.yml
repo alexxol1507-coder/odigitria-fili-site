@@ -1615,6 +1615,71 @@ jobs:
           news.write_text(s, encoding="utf-8")
           print(f"Original portrait, parish identity, RSS ({len(records)} actual dated news items)")
           PY
+      - name: Publish focused image sitemap
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          from html.parser import HTMLParser
+          from urllib.parse import urljoin, urlsplit
+          from xml.etree import ElementTree as ET
+          site = Path("site")
+          base = "https://www.odigitria-fili.ru/"
+          ns = "http://www.sitemaps.org/schemas/sitemap/0.9"
+          im = "http://www.google.com/schemas/sitemap-image/1.1"
+          canonical = {x.text for x in ET.parse(site / "sitemap.xml").getroot().iter(f"{{{ns}}}loc")}
+          class Images(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.main = False
+                  self.images = set()
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "main":
+                      self.main = True
+                  if self.main and tag == "img" and attrs.get("src") and attrs.get("alt", "").strip():
+                      self.images.add(attrs["src"])
+              def handle_endtag(self, tag):
+                  if tag == "main":
+                      self.main = False
+          ET.register_namespace("", ns)
+          ET.register_namespace("image", im)
+          root = ET.Element(f"{{{ns}}}urlset")
+          targets = {
+              "": {"assets/img/interior.jpg"},
+              "o-hrame": {"assets/img/parish-sunlit-portrait.webp", "assets/photos/2916.jpg", "assets/photos/4972.jpg", "assets/photos/4921.jpg", "assets/photos/5255.jpg"},
+          }
+          total = 0
+          for page, selected in targets.items():
+              url = base + page
+              assert url in canonical, url
+              path = site / (page + ".html" if page else "index.html")
+              parser = Images()
+              parser.feed(path.read_text(encoding="utf-8"))
+              images = {}
+              for src in parser.images:
+                  absolute = urljoin(url, src)
+                  parsed = urlsplit(absolute)
+                  rel = parsed.path.lstrip("/")
+                  if parsed.netloc == "www.odigitria-fili.ru" and rel in selected:
+                      assert (site / rel).is_file() and (site / rel).stat().st_size > 0, rel
+                      images[rel] = absolute
+              assert set(images) == selected, (url, selected - set(images))
+              node = ET.SubElement(root, f"{{{ns}}}url")
+              ET.SubElement(node, f"{{{ns}}}loc").text = url
+              for rel, img in sorted(images.items()):
+                  ET.SubElement(ET.SubElement(node, f"{{{im}}}image"), f"{{{im}}}loc").text = img
+                  total += 1
+          assert total == 6
+          ET.indent(root, space="  ")
+          ET.ElementTree(root).write(site / "sitemap-images.xml", encoding="utf-8", xml_declaration=True)
+          robots = site / "robots.txt"
+          old = robots.read_text(encoding="utf-8")
+          line = "Sitemap: " + base + "sitemap-images.xml"
+          assert "Sitemap: " + base + "sitemap.xml" in old
+          assert line not in old
+          robots.write_text(old.rstrip() + "\n" + line + "\n", encoding="utf-8")
+          print(f"Published image sitemap: {len(targets)} canonical pages, {total} real images")
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
