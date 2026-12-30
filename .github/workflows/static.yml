@@ -1680,6 +1680,143 @@ jobs:
           robots.write_text(old.rstrip() + "\n" + line + "\n", encoding="utf-8")
           print(f"Published image sitemap: {len(targets)} canonical pages, {total} real images")
           PY
+      - name: Improve local icon relevance and archive completed event
+        run: |
+          python3 - <<'PY'
+          """Pure HTML transforms. Call patch(path, html) on staged output AFTER all earlier build steps."""
+          import re
+          TAG = '<!-- local-visit-update-20261230-v1 -->'
+          REPORT = '<a href="https://t.me/hramfili/5320" target="_blank" rel="noopener">Отчёт паломнического клуба о поездке</a>'
+          STATUS = '<p><strong>Поездка состоялась 26 декабря 2026 года. Запись завершена.</strong></p>'
+          STORY = '<p>Прихожане побывали в Гжели, Саввине и Быкове, увидели фарфоровые иконостасы, посетили фабрику и попробовали гжельскую роспись на мастер-классе.</p>'
+          NEWSDESC = 'Поездка «Гжельские узоры православной Руси» состоялась 26 декабря 2026 года. Здесь сохранён анонс и дана ссылка на отчёт паломнического клуба.'
+          IC_HEAD = '<h3 class="h2">Смоленская икона Божией Матери</h3>'
+          IC_LOCAL = '<p>В храме в районе Фили-Давыдково верхний престол освящён в честь Смоленской иконы Божией Матери.</p>'
+          PAGES = ('/', '/palomnichestvo', '/zhizn/5298', '/zhizn/5208', '/o-hrame')
+
+          def one(s,a,b):
+              if s.count(a) != 1: raise ValueError(f'expected once, got {s.count(a)}: {a[:90]}')
+              return s.replace(a,b,1)
+
+          def match(s,p):
+              m=list(re.finditer(p,s,re.S))
+              if len(m)!=1: raise ValueError(f'expected one {p[:90]}: {len(m)}')
+              return m[0]
+
+          def edit_archive(s,path):
+              # Archive only the single target's body, never another trip or its booking number.
+              if path == '/palomnichestvo':
+                  pos=match(s,r'<article class="post" id="p5208">(?:(?!</article>).)*</article>')
+                  parent=pos.group()
+                  start='<div class="prose post__text">'
+              else:
+                  pos=match(s,r'<article class="article" data-lb-group>(?:(?!</article>).)*</article>')
+                  parent=pos.group()
+                  start='<div class="prose">'
+              m=match(parent,re.escape(start)+r'(?P<body>(?:(?!</div>).)*)</div>')
+              body=m['body']
+              if 'Гжельские узоры православной Руси' not in body or 'tel:+79808711668' not in body:
+                  raise ValueError('archive baseline changed')
+              # Preserve the dated original, make it unambiguously archival, remove the
+              # clickable reservation number in the expired announcement only.
+              body,n=re.subn(r'<a href="tel:\+79808711668"(?: class="nowrap")?>\+7 980 871-16-68</a>','+7 980 871-16-68',body)
+              if n!=1: raise ValueError('booking link mismatch')
+              archive='<details><summary>Первоначальный анонс (архив)</summary>'+body+'</details>'
+              newbody=start+STATUS+STORY+'<p>'+REPORT+'</p>'+archive+'</div>'
+              return one(s,parent,one(parent,m.group(),newbody))
+
+          def patch(path,s):
+              if path not in PAGES: raise ValueError('unexpected path')
+              if s.count(TAG)==1: return s
+              if TAG in s: raise ValueError('duplicate tag')
+              if path in ('/','/palomnichestvo'):
+                  event=match(s,r'<a class="event" href="zhizn/5298">(?:(?!</a>).)*</a>')
+                  if '26 декабря 2026' not in event.group() or 'Гжельские узоры' not in event.group(): raise ValueError('unexpected event')
+                  if s.count('<a class="event" href="zhizn/5281">')!=1 or '7–9 января 2027' not in s: raise ValueError('January card missing')
+                  s=one(s,event.group(),'')
+              if path in ('/palomnichestvo','/zhizn/5298','/zhizn/5208'):
+                  s=edit_archive(s,path)
+              if path.startswith('/zhizn/'):
+                  for prefix in ('<meta name="description" content="','<meta property="og:description" content="'):
+                      m=match(s,re.escape(prefix)+r'[^"]*">')
+                      s=one(s,m.group(),prefix+NEWSDESC+'">')
+                  if path.endswith('/5298'):
+                      old='«Гжельские узоры православной Руси» — запись на 26 декабря'
+                      if s.count(old)!=3: raise ValueError('expected title, og:title, H1')
+                      s=s.replace(old,'«Гжельские узоры православной Руси»: поездка 26 декабря')
+                      # Related news card for older announcement also appears in this page.
+                      old='Паломнический клуб нашего храма приглашает в поездку «Гжельские узоры православной Руси» 26 декабря вместе со священником нашего храма мы отправимся по удивительному…'
+                      s=one(s,old,'Архивный анонс поездки прихода 26 декабря 2026 года. Поездка состоялась.')
+              if path=='/o-hrame':
+                  sm=match(s,r'<div class="sheet split" id="smolenskaya">.*?(?=<div class="sheet split split--rev" id="bogolyubskaya">)')
+                  x=sm.group()
+                  date=match(x,r'<p class="feast-line">.*?</p>').group()
+                  links=match(x,r'<div class="map-links"><a class="btn btn--ghost" href="\./galereya/prestolnyy-prazdnik-2026">Фото 10 августа 2026</a></div>').group()
+                  links=one(links,'</div>',' <a class="btn btn--ghost" href="./raspisanie">Расписание богослужений</a></div>')
+                  x=one(x,date,''); x=one(x,IC_LOCAL,'')
+                  x=one(x,match(x,r'<div class="map-links">.*?</div>').group(),'')
+                  local='<p>В Смоленском храме в Фили-Давыдкове, на Давыдковской улице, 19, верхний престол освящён в честь Смоленской иконы Божией Матери.</p>'
+                  x=one(x,IC_HEAD,IC_HEAD+'\n        '+local+'\n        '+date+'\n        '+links)
+                  s=one(s,sm.group(),x)
+              return one(s,'</main>',TAG+'\n</main>')
+
+          from pathlib import Path
+          from xml.etree import ElementTree as ET
+          import hashlib
+          site=Path("site")
+          origin="https://www.odigitria-fili.ru"
+          SM_NS="http://www.sitemaps.org/schemas/sitemap/0.9"
+          root=ET.parse(site/"sitemap.xml").getroot()
+          locations=[e.text for e in root.iter(f"{{{SM_NS}}}loc")]
+          assert len(locations)==92 and len(set(locations))==92
+          expected_paths={'/', '/palomnichestvo', '/zhizn/5298', '/zhizn/5208', '/o-hrame', '/zhizn','/zhizn/5281','/zhizn/5297','/zhizn/5299'}
+          pairs=(
+          ("«Гжельские узоры православной Руси» — запись на 26 декабря","«Гжельские узоры православной Руси»: поездка 26 декабря"),
+          ("Паломнический клуб сообщил о нескольких свободных местах на поездку. Наличие мест уточняйте перед записью.","Поездка состоялась 26 декабря 2026 года. Запись завершена."),
+          ("Паломнический клуб нашего храма приглашает в поездку «Гжельские узоры православной Руси» 26 декабря вместе со священником нашего храма мы отправимся по удивительному…","Архивный анонс поездки прихода 26 декабря 2026 года. Поездка состоялась."),
+          )
+          def canonical_file(path):
+              return site/("index.html" if path=="/" else path.lstrip("/")+".html")
+          changes={}
+          changed_urls=set()
+          for url in locations:
+              path=url[len(origin):]
+              f=canonical_file(path)
+              original=f.read_text(encoding="utf-8")
+              new=patch(path,original) if path in PAGES else original
+              for a,b in pairs:new=new.replace(a,b)
+              if new!=original:
+                  assert re.findall(r'<link rel="canonical" href="[^"]+">',new)==re.findall(r'<link rel="canonical" href="[^"]+">',original)
+                  assert re.findall(r'<time datetime="[^"]+">',new)==re.findall(r'<time datetime="[^"]+">',original)
+                  assert re.findall(r'<script[^>]*src="[^"]+"',new)==re.findall(r'<script[^>]*src="[^"]+"',original)
+                  changes[f]=new
+                  changed_urls.add(path)
+          assert changed_urls==expected_paths,(changed_urls,expected_paths)
+          rss=site/"rss.xml"
+          old=rss.read_text(encoding="utf-8")
+          new=old
+          for a,b in pairs:new=new.replace(a,b)
+          assert new!=old
+          def ids(s):
+              return [(e.findtext("link"),e.findtext("guid"),e.findtext("{http://purl.org/dc/elements/1.1/}date")) for e in ET.fromstring(s).findall("./channel/item")]
+          assert len(ids(old))==20 and ids(old)==ids(new)
+          changes[rss]=new
+          # Update only real edited page lastmod dates; preserve exact URL set and past publication dates.
+          s=site/"sitemap.xml"
+          old=s.read_text(encoding="utf-8")
+          new=old
+          for path in sorted(changed_urls):
+              url=origin+path
+              pattern=r'(<url>\s*<loc>'+re.escape(url)+r'</loc>)(?:\s*<lastmod>[^<]+</lastmod>)?(\s*</url>)'
+              new,n=re.subn(pattern,lambda m:m[1]+'\n    <lastmod>2026-12-30</lastmod>'+m[2],new)
+              assert n==1,(path,n)
+          assert [e.text for e in ET.fromstring(new).iter(f"{{{SM_NS}}}loc")]==locations
+          changes[s]=new
+          # All transformations validated before writing.
+          for p,text in changes.items():p.write_text(text,encoding="utf-8")
+          print("Updated",len(changed_urls),"HTML pages, RSS and accurate sitemap lastmod; unchanged canonical URLs.")
+
+          PY
       - name: Upload website files
         uses: actions/upload-pages-artifact@v3
         with:
